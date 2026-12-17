@@ -1,0 +1,37 @@
+/* Shared painted-style pieces: glossy buttons and the wooden pop-up */
+.gloss { --c: #2f7de0; --d: #1b4fa8; --l: #6bb2ff; border: 4px solid #fff3d2; border-radius: 99px; padding: 12px 26px; color: #fff; font: 700 22px/1.1 Fredoka, sans-serif; text-shadow: 0 2px 0 var(--d), 0 0 4px var(--d); background: linear-gradient(var(--l), var(--c) 45%, var(--d)); box-shadow: 0 0 0 3px #7a431b, 0 6px 0 3px #4d2810, 0 10px 18px 3px rgba(40, 20, 10, .35); transition: transform .08s, filter .12s; touch-action: manipulation; white-space: nowrap; }
+.gloss.green { --c: #2f9a2a; --d: #14661b; --l: #74d653; }
+.gloss.purple { --c: #7436bd; --d: #47198a; --l: #a873ea; }
+.gloss.red { --c: #d8394a; --d: #8c1526; --l: #ff8089; }
+.round { width: 58px; height: 58px; flex: none; padding: 11px; border-radius: 50%; border: 4px solid #fff; color: #fff; background: radial-gradient(circle at 50% 25%, #5fb0ff, #1f62c4 70%); box-shadow: 0 0 0 3px #173a78, 0 5px 7px 2px rgba(0, 0, 0, .3); transition: transform .08s, filter .12s; touch-action: manipulation; }
+.round svg { display: block; width: 100%; height: 100%; }
+.round:hover { filter: brightness(1.1); } .round:active { transform: translateY(3px); }
+.round:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
+.round .slash { display: none; } .round.off .slash { display: inline; } .round.off { background: radial-gradient(circle at 50% 25%, #a9b4c4, #63708a 70%); box-shadow: 0 0 0 3px #39435a, 0 5px 7px 2px rgba(0, 0, 0, .3); }
+.gloss.big { font-size: 34px; padding: 15px 70px; }
+.gloss:hover { filter: brightness(1.08); }
+.gloss:active { transform: translateY(4px); }
+.gloss:disabled { filter: grayscale(.7) brightness(.85); cursor: default; }
+.gloss:focus-visible, .stage button:focus-visible { outline: 4px solid #fff; outline-offset: 5px; }
+
+.wtDialog { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; padding: 16px; background: rgba(30, 20, 40, .55); overflow: auto; }
+.wtCard { width: min(480px, 100%); text-align: center; color: #4a2813; background: #fff3d9; border: 12px solid #8f5426; border-radius: 34px; padding: 22px 20px 26px; box-shadow: 0 0 0 4px #f3bd55, 0 0 0 7px #4d2810, 0 20px 40px rgba(0, 0, 0, .4); font-weight: 800; font-size: 17px; }
+.wtCard h2 { font: 700 32px/1.1 Fredoka, sans-serif; margin: 0 0 12px; }
+.wtCard p { margin: 10px 0; text-wrap: balance; }
+.wtCard .shot { display: block; width: 100%; border-radius: 16px; border: 4px solid #f3bd55; }
+.wtCard ul { text-align: left; margin: 10px 0; padding-left: 22px; } .wtCard li { margin: 7px 0; }
+.wtCard hr { border: 0; border-top: 3px dashed #dcb98a; margin: 24px 10px 14px; }
+.wtBtns { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; margin-top: 22px; }
+
+.menu { position: fixed; inset: 0; z-index: 25; overflow: hidden; background: #3f9be0; }
+.menuBack { position: absolute; inset: -30px; background-size: cover; background-position: center bottom; filter: blur(14px); }
+.menuArt { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.menuNav { position: absolute; left: 50%; bottom: max(4vh, 24px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 24px; }
+.menuTop { position: absolute; top: max(20px, env(safe-area-inset-top)); right: max(20px, env(safe-area-inset-right)); display: flex; gap: 16px; }
+@media (max-aspect-ratio: 13/10) { /* tall screens: keep the whole logo in view, buttons below the picture */
+  .menu { background: linear-gradient(#0a86f2 0 20%, #e3ab8c 45%); }
+  .menuBack { inset: 34vh 0 0; filter: none; background-image: linear-gradient(transparent 40%, rgba(90, 40, 30, .35)), var(--pave) !important; background-size: 100% 100%, 240px; background-position: 0 0; }
+  .menuArt { height: auto; width: 156vw; left: 50%; inset-block: max(5vh, 0px) auto; right: auto; transform: translateX(-50%); -webkit-mask: linear-gradient(transparent, #000 5%, #000 86%, transparent); mask: linear-gradient(transparent, #000 5%, #000 86%, transparent); }
+  .menuNav { bottom: max(8vh, 24px); }
+}
+@media (max-height: 520px) { .gloss.big { font-size: 24px; padding: 9px 50px; } .menuNav { gap: 16px; bottom: 16px; } .menuNav .gloss:not(.big) { font-size: 16px; padding: 7px 18px; } }

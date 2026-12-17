@@ -24,7 +24,7 @@ export interface Save {
   streak: { last: string; count: number };
   quests: { day: string; claimed: string[] };
   talked: Record<string, string>;
-  settings: { sound: boolean };
+  settings: { sound: boolean; music: boolean };
   intro: boolean;
 }
 
@@ -44,7 +44,7 @@ export function fresh(): Save {
     streak: { last: "", count: 0 },
     quests: { day: "", claimed: [] },
     talked: {},
-    settings: { sound: true },
+    settings: { sound: true, music: true },
     intro: false,
   };
 }
@@ -57,7 +57,7 @@ export function migrate(raw: any): Save {
   if (!raw || typeof raw !== "object" || typeof raw.v !== "number") return fresh();
   let s = raw;
   while (s.v < VERSION && MIGRATE[s.v]) s = MIGRATE[s.v](s);
-  return { ...fresh(), ...s, v: VERSION };
+  return { ...fresh(), ...s, settings: { ...fresh().settings, ...s.settings }, v: VERSION };
 }
 
 export function load(): Save {
@@ -82,7 +82,8 @@ export function save(): boolean {
   }
 }
 
+/** start again from nothing, keeping only the sound settings */
 export function resetSave() {
-  S = fresh();
+  S = { ...fresh(), settings: S.settings };
   save();
 }

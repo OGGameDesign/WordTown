@@ -17,10 +17,38 @@ Debug URL params: `?date=2027-04-20` pretends it is another day (season, puzzles
 ## Places
 | Place | Keeper | Puzzle |
 |---|---|---|
-| Town Hall | Mayor Bramble (hedgehog) | Today's errands; town projects (coming) |
-| Posy's Florist | Posy (rabbit) | Karma Garden wheel: 3 rounds grow a flower; tools style it for the day's order |
-| Honey's Bakery | Honey (bear) | Hive: 7 letters, centre letter required; reach Golden |
+| Main menu | | Painted title screen (`src/menu`) |
+| Story quests | Juniper, Rosie, Posy | `src/quests/story.ts`: bridge, lattes (3 parts), lost flowers (2), find Biscuit (2) |
+| Inky’s crossword | Inky (cat) | Daily: a generated 7-letter crossword; words using the golden middle letter score double |
+| Town Hall | Mayor Rowan | Today's errands; town projects (coming) |
+| Posy's Florist | Posy (rabbit) | three wheels in a row grow a flower; then style it for the day's order |
+| Honey's Bakery | Honey (bear) | Honeycomb: 7 letters, centre letter required, letters repeat; fill three stars |
 | Daily Quill, Teahouse, Community Garden | Quill, Saffron, Moss | lots marked "Coming soon" |
+
+## Quests
+The town is the hub: villagers with a puzzle glow (gold = story, pink = daily). `src/quests/daily.ts` opens one daily quest a
+day, and finishing it unlocks the other two. All wheel puzzles are data in `src/places/level/levels.ts`, in three kinds: list,
+orders (one word per clue) and grid (crossword). A list with `chains` is a growing-words level (Posy): each word adds one
+letter, and `garden.ts` draws the flowers. `src/places/level/scenes.ts` draws the picture beside the wheel.
+In dev, `wt.play("lattes")` opens any level. **Solve (debug)** in any puzzle's gear menu plays it to the end; it shows in every build, so take it
+out of `settings()` in `level.ts` before release.
+
+## After the storm
+Each finished daily puzzle restores the next thing in `src/quests/restore.ts`, for good; until then its spot shows debris.
+The bridge has its own puzzle, and nobody can cross until it is mended.
+
+A new game opens with `src/town/storm.ts`: the whole town in the storm, then what was left, then the
+villagers running out to see it (their lines are `CHATTER` in that file). Every frame is drawn from the real town
+(`Town.picture`), so they follow the season and any change to the map. `wt.opening()` replays it in dev. Settings (the gear on the
+main menu) can reset all progress; anything kept in memory between screens must also be cleared in `restart()` in `src/main.ts`.
+
+## Music
+`src/ui/music.ts` loops `public/audio/town.mp3` on every screen after the first tap (browsers allow nothing sooner). The round note button
+mutes it, separately from the Sound setting, which covers the effects, thunder and `rain.mp3`.
+
+## Art
+`public/art` is cut from the reference paintings. `src/town/ink.ts` puts the same ink outline on everything drawn in code.
+Cast: painted people and animals (`public/art/cast`: `id.png` walks on the map, `id-face.jpg` talks) alongside drawn ones.
 
 ## Word lists
 `public/words.txt` is built by `npm run words` from three lists placed in `raw/` (not committed):
@@ -32,3 +60,9 @@ Debug URL params: `?date=2027-04-20` pretends it is another day (season, puzzles
 
 Every ENABLE word is accepted. UPPERCASE lines are "common" (frequent in both the subtitle and web lists):
 only those are ever required, roots or targets.
+
+The title screen moves: `src/menu/living.ts` is a shader that bends parts of `title.jpg` (heads, blinks, river, logo glow). Its
+positions and `title-mask.png` are tied to that exact picture, so redo them if the painting changes.
+
+Every puzzle, Honey's and Posy's included, plays in the one screen in `src/places/level/level.ts`; a new game should be a new
+`kind` there, plus an entry in `src/ui/games.ts` (the name, icon and summary shown wherever a quest is offered).

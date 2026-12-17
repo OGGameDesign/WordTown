@@ -1,83 +1,15 @@
 // Drawing the town: terrain tiles, buildings, and scenery. Everything is drawn in code, in world pixels
 // (the camera transform is already set). Each building is one call, so a sprite could replace it later.
 import { iso, lerpP, mix, poly, shade, TH, TW, up, type P } from "./iso";
-import type { Deco, PlaceDef, Terrain } from "./map";
-import { N } from "./map";
+import type { Deco, PlaceDef } from "./map";
+import { inked } from "./ink";
+import { drawProp, PROPS } from "./props";
 import { rng } from "../core/rng";
 import type { Season } from "../core/date";
 
 export interface Look { season: Season; night: number; t: number } // night 0..1, t seconds
 
 const at = (c: number, r: number, z = 0): P => up(iso(c, r), z);
-
-/* ---------------- terrain ---------------- */
-const GRASS: Record<Season, [string, string]> = {
-  spring: ["#97d46e", "#8ccb64"], summer: ["#82c55a", "#78bb52"], autumn: ["#b9c564", "#aebb5a"], winter: ["#eef4f7", "#e4edf2"],
-};
-
-export function drawTile(c: CanvasRenderingContext2D, x: number, y: number, t: Terrain, L: Look) {
-  const T = iso(x, y), R = iso(x + 1, y), B = iso(x + 1, y + 1), Lp = iso(x, y + 1);
-  const pts = [T, R, B, Lp];
-  const h = ((x * 73856093) ^ (y * 19349663)) >>> 0;
-  const g = GRASS[L.season];
-  if (t === "grass" || t === "sand" || t === "soil") {
-    const col = t === "sand" ? "#ecd9a6" : t === "soil" ? "#8a5f3e" : g[(x + y) & 1];
-    poly(c, pts, col, col, 1);
-    if (t === "grass") { // a few tufts
-      c.strokeStyle = L.season === "winter" ? "#c9d9e2" : shade(g[0], -0.18);
-      c.lineWidth = 1.2; c.lineCap = "round";
-      for (let i = 0; i < 2; i++) {
-        const u = ((h >> (i * 5)) & 31) / 31, v = ((h >> (i * 5 + 10)) & 31) / 31;
-        const p = lerpP(lerpP(T, B, 0.25 + u * 0.5), lerpP(Lp, R, 0.25 + v * 0.5), 0.5);
-        c.beginPath(); c.moveTo(p.x - 2, p.y); c.lineTo(p.x - 3, p.y - 4); c.moveTo(p.x, p.y); c.lineTo(p.x, p.y - 5); c.moveTo(p.x + 2, p.y); c.lineTo(p.x + 3, p.y - 4); c.stroke();
-      }
-    } else if (t === "soil") {
-      c.strokeStyle = "#6e4a2e"; c.lineWidth = 1.5;
-      for (let i = 1; i < 4; i++) { const a = lerpP(T, Lp, i / 4), b = lerpP(R, B, i / 4); c.beginPath(); c.moveTo(a.x + 3, a.y); c.lineTo(b.x - 3, b.y); c.stroke(); }
-    }
-  } else if (t === "path" || t === "plaza") {
-    const base = t === "plaza" ? "#efdcb8" : "#e2c99c";
-    poly(c, pts, base, base, 1);
-    const r = rng(h);
-    c.fillStyle = shade(base, -0.12);
-    for (let i = 0; i < (t === "plaza" ? 3 : 4); i++) {
-      const p = lerpP(lerpP(T, B, 0.15 + r() * 0.7), lerpP(Lp, R, 0.15 + r() * 0.7), 0.5);
-      c.beginPath(); c.ellipse(p.x, p.y, 3 + r() * 3, 1.6 + r() * 1.2, 0, 0, Math.PI * 2); c.fill();
-    }
-    if (t === "plaza") { c.strokeStyle = shade(base, -0.06); c.lineWidth = 1; poly(c, pts, undefined, shade(base, -0.07), 1); }
-  } else if (t === "water" || t === "bridge") {
-    const wc = L.season === "winter" ? "#a9d3e8" : "#6cc1e3";
-    poly(c, pts, wc, wc, 1);
-    c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = 1.4; c.lineCap = "round";
-    const ph = L.t * 0.8 + (h % 100) / 16;
-    const p = lerpP(T, B, 0.5), s = Math.sin(ph) * 4;
-    c.beginPath(); c.moveTo(p.x - 8 + s, p.y - 2); c.quadraticCurveTo(p.x - 4 + s, p.y - 4, p.x + s, p.y - 2); c.stroke();
-    if (t === "bridge") {
-      const lift = 6;
-      const q = pts.map(p => up(p, lift));
-      poly(c, q, "#b9804f", "#7a4f2c", 1.2);
-      c.strokeStyle = "#8f5f37"; c.lineWidth = 1;
-      for (let i = 1; i < 5; i++) { const a = lerpP(q[0], q[3], i / 5), b = lerpP(q[1], q[2], i / 5); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); }
-      c.fillStyle = "#7a4f2c"; // rails
-      for (const [a, b] of [[q[0], q[1]], [q[3], q[2]]]) { c.fillRect(a.x - 1.5, a.y - 10, 3, 10); c.fillRect(b.x - 1.5, b.y - 10, 3, 10); c.beginPath(); c.moveTo(a.x, a.y - 9); c.lineTo(b.x, b.y - 9); c.strokeStyle = "#7a4f2c"; c.lineWidth = 2.5; c.stroke(); }
-    }
-  }
-}
-
-/** the island's earthy sides along the two front edges */
-export function drawCliffs(c: CanvasRenderingContext2D, terrain: Terrain[][], L: Look) {
-  const D = 34;
-  const side = (a: P, b: P, col: string, water: boolean) => {
-    poly(c, [a, b, up(b, -D), up(a, -D)], col);
-    if (!water) {
-      poly(c, [a, b, up(b, -7), up(a, -7)], L.season === "winter" ? "#dfe9ee" : "#6aa84a");
-      c.strokeStyle = "rgba(0,0,0,.08)"; c.lineWidth = 1;
-      c.beginPath(); c.moveTo(a.x, a.y + 18); c.lineTo(b.x, b.y + 18); c.stroke();
-    }
-  };
-  for (let x = 0; x < N; x++) { const t = terrain[x][N - 1]; side(iso(x, N), iso(x + 1, N), t === "water" ? "#4aa3c9" : "#a8714a", t === "water"); }
-  for (let y = 0; y < N; y++) { const t = terrain[N - 1][y]; side(iso(N, y), iso(N, y + 1), t === "water" ? "#3b8fb4" : "#8c5a39", t === "water"); }
-}
 
 /* ---------------- buildings ---------------- */
 type Face = { A: P; B: P; n: number; light: number };
@@ -97,7 +29,7 @@ function windowAt(c: CanvasRenderingContext2D, x: number, y: number, w: number, 
   // y is the sill height; the window goes up from there (the face's y axis points up)
   c.fillStyle = trim; rrect(c, x - 2, y - 2, w + 4, h + 4, 3); c.fill();
   const glow = L.night > 0.3;
-  c.fillStyle = glow ? mix("#9fd3f0", "#ffd36b", Math.min(1, L.night * 1.4)) : "#a9dcf2";
+  c.fillStyle = mix("#ffe9a0", "#ffc94a", Math.min(1, L.night * 1.4)); // always lamp-lit, as in the art
   rrect(c, x, y, w, h, 2); c.fill();
   if (!glow) { c.fillStyle = "rgba(255,255,255,.6)"; c.beginPath(); c.moveTo(x + 2, y + h - 2); c.lineTo(x + w * 0.45, y + h - 2); c.lineTo(x + 2, y + h * 0.4); c.fill(); }
   c.strokeStyle = trim; c.lineWidth = 1.5;
@@ -120,15 +52,15 @@ function awning(c: CanvasRenderingContext2D, x: number, y: number, w: number, co
   const n = Math.max(3, Math.round(w / 7)), sw = w / n;
   for (let i = 0; i < n; i++) {
     c.fillStyle = cols[i & 1];
-    c.beginPath(); c.moveTo(x + i * sw, y); c.lineTo(x + (i + 1) * sw, y); c.lineTo(x + (i + 1) * sw, y - 9);
-    c.arc(x + (i + 0.5) * sw, y - 9, sw / 2, 0, Math.PI, true); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(x + i * sw, y); c.lineTo(x + (i + 1) * sw, y); c.lineTo(x + (i + 1) * sw, y - 11);
+    c.arc(x + (i + 0.5) * sw, y - 11, sw / 2, 0, Math.PI, true); c.closePath(); c.fill();
   }
   c.fillStyle = shade(cols[1], -0.15); c.fillRect(x, y, w, 2);
 }
 
 function sign(c: CanvasRenderingContext2D, cx: number, y: number, text: string, trim: string, icon: string) {
   if (!text) return;
-  c.font = "800 9px Nunito, system-ui, sans-serif";
+  c.font = "900 10px Nunito, system-ui, sans-serif";
   const tw = c.measureText(text).width + 18, h = 13;
   c.fillStyle = trim; rrect(c, cx - tw / 2 - 1.5, y - 1.5, tw + 3, h + 3, 4); c.fill();
   c.fillStyle = "#fff8ea"; rrect(c, cx - tw / 2, y, tw, h, 3); c.fill();
@@ -142,19 +74,25 @@ function sign(c: CanvasRenderingContext2D, cx: number, y: number, text: string, 
 const ICON: Record<string, string> = { flower: "🌸", bread: "🥐", paper: "📰", tea: "🍵", bell: "🔔", leaf: "🌱", home: "" };
 
 export function drawBuilding(c: CanvasRenderingContext2D, p: PlaceDef, level: number, L: Look, hover: boolean) {
+  const a = at(p.c, p.r + p.d), b = at(p.c + p.w, p.r), top = at(p.c, p.r), bot = at(p.c + p.w, p.r + p.d), night = Math.round(L.night * 8) / 8;
+  poly(c, [a, bot, b, { x: b.x + 22, y: b.y + 9 }, { x: bot.x + 20, y: bot.y + 12 }, { x: a.x + 8, y: a.y + 8 }], "rgba(40,30,60,.2)");
+  inked(c, "b:" + p.id, [level, night, L.season, hover, fontsReady()].join(), [a.x - 24, top.y - p.h - p.style.roofH - 50, b.x + 24, bot.y + 12], g => paintBuilding(g, p, level, { ...L, night, t: 0 }, hover), 1.8);
+  const s = chimneyAt(p); // smoke
+  for (let i = 0; i < 3; i++) { const k = (L.t * 0.22 + i / 3) % 1; c.fillStyle = `rgba(255,255,255,${0.75 * (1 - k)})`; c.beginPath(); c.arc(s.x + 6 + k * 12, s.y - 18 - k * 28, 3 + k * 6, 0, 7); c.fill(); }
+}
+const fontsReady = () => document.fonts.check("800 9px Nunito");
+const chimneyAt = (p: PlaceDef) => at(p.c + p.w * 0.3, p.r + p.d * 0.3, p.h + p.style.roofH * 0.55);
+
+function paintBuilding(c: CanvasRenderingContext2D, p: PlaceDef, level: number, L: Look, hover: boolean) {
   const s = p.style, { w, d, h } = p;
-  const T = at(p.c, p.r), R = at(p.c + w, p.r), B = at(p.c + w, p.r + d), Lf = at(p.c, p.r + d);
-  // soft shadow
-  c.fillStyle = "rgba(40,30,60,.16)";
-  poly(c, [lerpP(T, R, 0.2), { x: R.x + 18, y: R.y + 8 }, { x: B.x + 18, y: B.y + 8 }, B, Lf].map(q => ({ x: q.x + 6, y: q.y + 2 })), "rgba(40,30,60,.14)");
+  const R = at(p.c + w, p.r), B = at(p.c + w, p.r + d), Lf = at(p.c, p.r + d);
   const wallL = hover ? shade(s.wall, 0.25) : s.wall, wallR = shade(wallL, -0.13);
   // walls
   poly(c, [Lf, B, up(B, h), up(Lf, h)], wallL);
   poly(c, [B, R, up(R, h), up(B, h)], wallR);
   c.strokeStyle = shade(s.trim, 0.1); c.lineWidth = 2;
   c.beginPath(); c.moveTo(B.x, B.y); c.lineTo(B.x, B.y - h); c.stroke(); // the corner post
-  poly(c, [Lf, B, up(B, 4), up(Lf, 4)], shade(s.trim, 0.25)); // baseboards
-  poly(c, [B, R, up(R, 4), up(B, 4)], shade(s.trim, 0.1));
+  
 
   const faces: Record<string, Face> = {
     left: { A: Lf, B, n: w * 32, light: 0 },
@@ -164,17 +102,21 @@ export function drawBuilding(c: CanvasRenderingContext2D, p: PlaceDef, level: nu
     const hasDoor = p.door === name;
     onFace(c, f, () => {
       const n = f.n;
-      const winW = 11, winH = 12, sill = h * 0.38;
+      const winW = 12, winH = 14, sill = Math.min(h * 0.4, 17), R = rng(p.c * 31 + p.r + f.n);
+      // fieldstone along the foot of the wall, a few loose stones above, and timber at the corners
+      for (let y = 0; y < h * 0.3; y += 5) for (let x = (y / 5) % 2 ? -3 : 0; x < n; x += 8) { c.fillStyle = shade(["#d9c3a5", "#c9ae90", "#e6d4ba"][(R() * 3) | 0], f.light); rrect(c, Math.max(0, x) + 0.5, y + 0.5, Math.min(n, x + 8) - Math.max(0, x) - 1, 4, 1.4); c.fill(); }
+      for (let i = 0; i < n / 14; i++) { c.fillStyle = shade("#dcc4a0", f.light); rrect(c, 4 + R() * (n - 14), h * (0.35 + R() * 0.5), 7, 3.4, 1.2); c.fill(); }
+      c.fillStyle = shade(s.trim, f.light); c.fillRect(0, 0, 3, h); c.fillRect(n - 3, 0, 3, h); c.fillRect(0, h - 3, n, 3);
       if (hasDoor) {
-        const dw = 13, dh = Math.min(24, h * 0.6), dx = n / 2 - dw / 2;
+        const dw = 13, dh = Math.min(23, h * 0.6), dx = n / 2 - dw / 2;
         door(c, dx, dw, dh, shade(s.trim, 0.15), s.trim);
         const slots = n >= 64 ? [n * 0.18, n * 0.82] : [n * 0.18];
-        for (const x of slots) windowAt(c, x - winW / 2, sill, winW, winH, s.trim, L, level >= 2);
-        if (s.awning) awning(c, dx - 6, dh + 12, dw + 12, s.awning);
-        sign(c, n / 2, h - 15, s.sign, s.trim, ICON[s.icon]);
+        for (const x of slots) windowAt(c, x - winW / 2, sill, winW, winH, s.trim, L, true);
+        if (s.awning) awning(c, 2, dh + 9, n - 4, s.awning);
+        sign(c, n / 2, h - 20, s.sign, s.trim, ICON[s.icon]);
       } else {
         const k = Math.max(1, Math.round(n / 34));
-        for (let i = 0; i < k; i++) windowAt(c, (n * (i + 0.5)) / k - winW / 2, sill, winW, winH, s.trim, L, level >= 2);
+        for (let i = 0; i < k; i++) windowAt(c, (n * (i + 0.5)) / k - winW / 2, sill, winW, winH, s.trim, L, true);
       }
       if (level >= 4) { // a string of little lights under the eaves
         for (let i = 0; i <= 8; i++) {
@@ -186,6 +128,9 @@ export function drawBuilding(c: CanvasRenderingContext2D, p: PlaceDef, level: nu
     });
   }
   drawRoof(c, p, level, L, hover);
+  if (p.id === "cafe-shut") onFace(c, faces.left, () => { // boarded up
+    for (const [x0, y0, x1, y1] of [[20, 5, 46, 17], [20, 18, 46, 7], [4, 20, 22, 26], [44, 27, 60, 20]]) { c.lineCap = "round"; c.strokeStyle = "#6b3d1b"; c.lineWidth = 6; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.strokeStyle = "#cf8d4c"; c.lineWidth = 4; c.stroke(); }
+  });
 }
 
 function drawRoof(c: CanvasRenderingContext2D, p: PlaceDef, level: number, L: Look, hover: boolean) {
@@ -195,10 +140,21 @@ function drawRoof(c: CanvasRenderingContext2D, p: PlaceDef, level: number, L: Lo
   const top = h + s.roofH;
   const base = hover ? shade(s.roof, 0.2) : s.roof;
   const snow = L.season === "winter";
-  const lightCol = snow ? "#f7fbff" : base, darkCol = snow ? "#dfe8f0" : s.roofDark || shade(base, -0.22), midCol = snow ? "#eaf1f7" : shade(base, -0.1);
+  const lightCol = base, darkCol = s.roofDark || shade(base, -0.22), midCol = shade(base, -0.14);
   const lines = (a: P, b: P, e: P, f: P, col: string) => { // shingle rows between eave a–b and ridge e–f
     c.strokeStyle = col; c.lineWidth = 1;
-    for (let i = 1; i < 4; i++) { const t = i / 4, u = lerpP(a, f, t), v = lerpP(b, e, t); c.beginPath(); c.moveTo(u.x, u.y); c.lineTo(v.x, v.y); c.stroke(); }
+    const K = 6, n = Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 8);
+    for (let i = 0; i < K; i++) {
+      const row = (t: number, k: number) => lerpP(lerpP(a, f, t), lerpP(b, e, t), k), t = i / K, t1 = (i + 1) / K;
+      c.beginPath(); const u = row(t1, 0), v = row(t1, 1); c.moveTo(u.x, u.y); c.lineTo(v.x, v.y);
+      for (let k = 0; k < n; k++) { const q = row(t, (k + (i & 1 ? 0.5 : 1)) / n), w = row(t1, (k + (i & 1 ? 0.5 : 1)) / n); c.moveTo(q.x, q.y); c.lineTo(w.x, w.y); }
+      c.stroke();
+    }
+    c.strokeStyle = shade(base, 0.35); c.lineWidth = 2; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); // a lit eave
+    if (snow) { // a snow cap along the ridge
+      const pts = [f, e]; for (let k = 8; k >= 0; k--) { const t = k & 1 ? 0.55 : 0.7; pts.push(lerpP(lerpP(a, f, t), lerpP(b, e, t), k / 8)); }
+      poly(c, pts, "#fbfeff", "#cfe3ee", 1);
+    }
   };
   if (alongC) {
     const rm = (r0 + r1) / 2, ins = hip ? (r1 - r0) / 2 * 0.85 : 0;
@@ -208,7 +164,7 @@ function drawRoof(c: CanvasRenderingContext2D, p: PlaceDef, level: number, L: Lo
     poly(c, [bT, bL, e1], darkCol);
     if (!hip) poly(c, [at(p.c + w, p.r, h), at(p.c + w, p.r + d, h), at(p.c + w, rm, top - 2)], shade(p.style.wall, -0.13));
     poly(c, [bL, bB, e2, e1], lightCol, shade(base, -0.3), 1);
-    lines(bL, bB, e2, e1, snow ? "#d5e0ea" : shade(base, -0.12));
+    lines(bL, bB, e2, e1, shade(base, -0.2));
     if (hip) poly(c, [bR, bB, e2], midCol, shade(base, -0.3), 1);
     else { c.strokeStyle = s.trim; c.lineWidth = 3; c.beginPath(); c.moveTo(bR.x, bR.y); c.lineTo(e2.x, e2.y); c.lineTo(bB.x, bB.y); c.stroke(); }
   } else {
@@ -219,19 +175,15 @@ function drawRoof(c: CanvasRenderingContext2D, p: PlaceDef, level: number, L: Lo
     poly(c, [bT, bR, e1], darkCol);
     if (!hip) poly(c, [at(p.c, p.r + d, h), at(p.c + w, p.r + d, h), at(cm, p.r + d, top - 2)], p.style.wall);
     poly(c, [bR, bB, e2, e1], midCol, shade(base, -0.3), 1);
-    lines(bR, bB, e2, e1, snow ? "#d5e0ea" : shade(base, -0.2));
+    lines(bR, bB, e2, e1, shade(base, -0.3));
     if (hip) poly(c, [bL, bB, e2], lightCol, shade(base, -0.3), 1);
     else { c.strokeStyle = s.trim; c.lineWidth = 3; c.beginPath(); c.moveTo(bL.x, bL.y); c.lineTo(e2.x, e2.y); c.lineTo(bB.x, bB.y); c.stroke(); }
   }
-  if (level >= 3) { // a chimney, puffing at night or in winter
+  { // a chimney
     const cc = p.c + w * 0.3, cr = p.r + d * 0.3, z = h + s.roofH * 0.55;
     const a = at(cc, cr, z), b = at(cc + 0.35, cr, z), e = at(cc + 0.35, cr + 0.35, z), f = at(cc, cr + 0.35, z), H = 16;
     poly(c, [f, e, up(e, H), up(f, H)], "#b5654a"); poly(c, [e, b, up(b, H), up(e, H)], "#8f4a36");
     poly(c, [up(a, H), up(b, H), up(e, H), up(f, H)], "#5a2e22");
-    if (L.night > 0.3 || L.season === "winter") for (let i = 0; i < 3; i++) {
-      const k = (L.t * 0.25 + i / 3) % 1; c.fillStyle = `rgba(240,240,245,${0.5 * (1 - k)})`;
-      c.beginPath(); c.arc(a.x + 6 + k * 10, a.y - H - k * 26, 3 + k * 5, 0, 7); c.fill();
-    }
   }
   if (level >= 5) { // a little flag on top
     const tp = alongC ? at((c0 + c1) / 2, (r0 + r1) / 2, top) : at((c0 + c1) / 2, (r0 + r1) / 2, top);
@@ -273,33 +225,37 @@ export function drawGardenPlot(c: CanvasRenderingContext2D, p: PlaceDef, hover: 
 
 /* ---------------- scenery ---------------- */
 const TREE: Record<Season, string[]> = {
-  spring: ["#f7b6c8", "#f39ab4", "#ffd6e2"], summer: ["#5bb04a", "#4a9e3d", "#78c35c"],
-  autumn: ["#e8923a", "#d96e2c", "#f2b84b"], winter: ["#e8f0f4", "#d6e2ea", "#ffffff"],
+  spring: ["#f7b6c8", "#f39ab4", "#ffd6e2"], summer: ["#62bf3c", "#3f9a34", "#93d94a"],
+  autumn: ["#e8923a", "#d96e2c", "#f2b84b"], winter: ["#57b04a", "#36853b", "#7cc95a"],
 };
 
 export function drawDeco(c: CanvasRenderingContext2D, d: Deco, L: Look) {
-  const p = iso(d.c + 0.5, d.r + 0.5), r = rng(d.seed);
-  const sway = Math.sin(L.t * 1.2 + d.seed % 7) * 1.2;
+  if (PROPS.has(d.kind)) return drawProp(c, d, L.t);
+  const p = iso(d.c + 0.5, d.r + 0.5), big = d.kind === "tree" || d.kind === "pine";
+  if (d.kind === "lamp" && L.night > 0.2) { const g = c.createRadialGradient(p.x, p.y - 34, 1, p.x, p.y - 34, 48); g.addColorStop(0, `rgba(255,214,120,${0.7 * L.night})`); g.addColorStop(1, "rgba(255,214,120,0)"); c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y - 34, 48, 0, 7); c.fill(); }
+  if (d.kind !== "flowers") { c.fillStyle = "rgba(40,30,60,.2)"; c.beginPath(); c.ellipse(p.x + 4, p.y + 2, big ? 17 : 9, big ? 8 : 4, 0, 0, 7); c.fill(); }
+  c.save();
+  if (big) c.transform(1, 0, Math.sin(L.t * 1.2 + (d.seed % 7)) * 0.02, 1, -Math.sin(L.t * 1.2 + (d.seed % 7)) * 0.02 * p.y, 0); // sway from the roots
+  inked(c, `d:${d.kind}:${d.c},${d.r}`, L.season, [p.x - 34, p.y - 70, p.x + 34, p.y + 16], g => paintDeco(g, d, { ...L, night: 0, t: 0 }), d.kind === "flowers" ? 0.7 : 1.5);
+  c.restore();
+}
+function paintDeco(c: CanvasRenderingContext2D, d: Deco, L: Look) {
+  const p = iso(d.c + 0.5, d.r + 0.5), r = rng(d.seed), sway = 0;
   if (d.kind === "tree") {
     const s = 0.85 + r() * 0.35, cols = TREE[L.season];
-    c.fillStyle = "rgba(40,30,60,.15)"; c.beginPath(); c.ellipse(p.x + 4, p.y + 2, 16 * s, 7 * s, 0, 0, 7); c.fill();
     c.fillStyle = "#8a5a3b"; c.fillRect(p.x - 3 * s, p.y - 18 * s, 6 * s, 18 * s);
-    if (L.season === "winter" && r() < 0.5) { // bare branches
-      c.strokeStyle = "#7a4f2c"; c.lineWidth = 2; c.lineCap = "round";
-      for (const [a, b] of [[-10, -32], [9, -30], [0, -40], [-5, -26]]) { c.beginPath(); c.moveTo(p.x, p.y - 16 * s); c.lineTo(p.x + a * s + sway, p.y + b * s); c.stroke(); }
-      return;
-    }
-    const blobs: [number, number, number][] = [[0, -34, 15], [-10, -26, 11], [10, -26, 11], [0, -22, 12]];
+    const blobs: [number, number, number][] = [[0, -20, 12], [-12, -26, 11], [12, -26, 11], [0, -36, 15]];
     blobs.forEach(([x, y, rad], i) => {
-      c.fillStyle = cols[i === 0 ? 0 : i === 3 ? 1 : 2 - (i & 1)];
+      c.fillStyle = cols[i === 3 ? 0 : 1];
       c.beginPath(); c.arc(p.x + x * s + sway * (i === 0 ? 1 : 0.6), p.y + y * s, rad * s, 0, 7); c.fill();
     });
-    c.fillStyle = "rgba(255,255,255,.25)"; c.beginPath(); c.arc(p.x - 5 * s + sway, p.y - 39 * s, 5 * s, 0, 7); c.fill();
+    for (const [x, y, q] of [[-5, -41, 7], [6, -33, 4], [-14, -28, 5], [13, -28, 4.5]]) { c.fillStyle = cols[2]; c.beginPath(); c.arc(p.x + x * s, p.y + y * s, q * s, 0, 7); c.fill(); }
+    c.strokeStyle = cols[1]; c.lineWidth = 1.4; for (const [x, y] of [[2, -38], [8, -42], [-2, -28], [-12, -22], [12, -20]]) { c.beginPath(); c.arc(p.x + x * s, p.y + y * s, 3 * s, 0.2, 2.4); c.stroke(); }
+    if (L.season === "winter") { c.fillStyle = "#fbfeff"; c.beginPath(); c.arc(p.x, p.y - 36 * s, 14.5 * s, Math.PI * 1.08, Math.PI * 1.92); c.quadraticCurveTo(p.x + 6 * s, p.y - 37 * s, p.x, p.y - 42 * s); c.quadraticCurveTo(p.x - 6 * s, p.y - 37 * s, p.x - 13 * s, p.y - 40 * s); c.fill(); }
     if (L.season === "summer" && r() < 0.4) { c.fillStyle = "#e84a5f"; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(p.x + (r() - 0.5) * 22 * s, p.y - (22 + r() * 16) * s, 2.2, 0, 7); c.fill(); } }
   } else if (d.kind === "pine") {
     const s = 0.85 + r() * 0.4;
-    const g = L.season === "winter" ? ["#4d8a64", "#f4f8fb"] : L.season === "autumn" ? ["#3f7a4f", "#3f7a4f"] : ["#3f8f5a", "#3f8f5a"];
-    c.fillStyle = "rgba(40,30,60,.15)"; c.beginPath(); c.ellipse(p.x + 4, p.y + 2, 12 * s, 5 * s, 0, 0, 7); c.fill();
+    const g = L.season === "winter" ? ["#2f9a5c", "#fbfeff"] : L.season === "autumn" ? ["#3f7a4f", "#3f7a4f"] : ["#2f9a4c", "#2f9a4c"];
     c.fillStyle = "#7a4f2c"; c.fillRect(p.x - 2.5, p.y - 10 * s, 5, 10 * s);
     for (let i = 0; i < 3; i++) {
       const y = p.y - (10 + i * 11) * s, wdt = (15 - i * 4) * s;
@@ -307,7 +263,7 @@ export function drawDeco(c: CanvasRenderingContext2D, d: Deco, L: Look) {
       if (L.season === "winter") { c.fillStyle = g[1]; c.beginPath(); c.moveTo(p.x - wdt * 0.5, y - 9 * s); c.lineTo(p.x + wdt * 0.5, y - 9 * s); c.lineTo(p.x + sway * (i + 1) * 0.4, y - 18 * s); c.fill(); }
     }
   } else if (d.kind === "bush") {
-    const col = L.season === "winter" ? "#cfdde5" : L.season === "autumn" ? "#a7a33f" : "#5fae4a";
+    const col = L.season === "winter" ? "#5cb04c" : L.season === "autumn" ? "#c0a232" : "#5cb83c";
     for (const [x, y, rad] of [[-6, -6, 7], [6, -6, 7], [0, -10, 8]] as const) { c.fillStyle = shade(col, y === -10 ? 0.08 : 0); c.beginPath(); c.arc(p.x + x, p.y + y, rad, 0, 7); c.fill(); }
     if (L.season === "spring" || L.season === "summer") { c.fillStyle = r() < 0.5 ? "#ff8fab" : "#ffffff"; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(p.x + (r() - 0.5) * 16, p.y - 4 - r() * 10, 1.6, 0, 7); c.fill(); } }
   } else if (d.kind === "flowers") {
@@ -322,12 +278,10 @@ export function drawDeco(c: CanvasRenderingContext2D, d: Deco, L: Look) {
     c.fillStyle = "#a9a7b4"; c.beginPath(); c.ellipse(p.x, p.y - 3, 8, 5, 0, 0, 7); c.fill();
     c.fillStyle = "#c9c7d2"; c.beginPath(); c.ellipse(p.x - 2, p.y - 5, 4, 2.5, 0, 0, 7); c.fill();
   } else if (d.kind === "lamp") {
-    c.fillStyle = "#4a3b52"; c.fillRect(p.x - 1.5, p.y - 30, 3, 30); c.fillRect(p.x - 4, p.y - 2, 8, 3);
-    const glow = L.night;
-    if (glow > 0.2) { const g = c.createRadialGradient(p.x, p.y - 32, 1, p.x, p.y - 32, 40); g.addColorStop(0, `rgba(255,214,120,${0.55 * glow})`); g.addColorStop(1, "rgba(255,214,120,0)"); c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y - 32, 40, 0, 7); c.fill(); }
-    c.fillStyle = glow > 0.2 ? "#ffe08a" : "#fff6dd"; c.strokeStyle = "#4a3b52"; c.lineWidth = 1.5;
+    c.fillStyle = "#2c3f66"; c.fillRect(p.x - 1.5, p.y - 30, 3, 30); c.fillRect(p.x - 4, p.y - 2, 8, 3);
+    c.fillStyle = "#ffd95a"; c.strokeStyle = "#2c3f66"; c.lineWidth = 1.5;
     rrect(c, p.x - 4.5, p.y - 39, 9, 10, 2); c.fill(); c.stroke();
-    c.fillStyle = "#4a3b52"; c.beginPath(); c.moveTo(p.x - 6, p.y - 39); c.lineTo(p.x + 6, p.y - 39); c.lineTo(p.x, p.y - 44); c.fill();
+    c.fillStyle = "#2c3f66"; c.beginPath(); c.moveTo(p.x - 6, p.y - 39); c.lineTo(p.x + 6, p.y - 39); c.lineTo(p.x, p.y - 44); c.fill();
   } else if (d.kind === "bench") {
     const a = iso(d.c + 0.2, d.r + 0.6), b = iso(d.c + 0.8, d.r + 0.6);
     c.strokeStyle = "#5a3a22"; c.lineWidth = 2; for (const q of [a, b]) { c.beginPath(); c.moveTo(q.x, q.y); c.lineTo(q.x, q.y - 7); c.stroke(); }

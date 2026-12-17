@@ -1,0 +1,17 @@
+// One name, icon and short summary for each kind of word game, shown wherever a quest is offered.
+import { h } from "./dom";
+export type GameId = "wheel" | "grow" | "orders" | "crossword" | "hive" | "flower";
+const C = "#7a3f12", svg = (s: string) => `<svg viewBox="0 0 40 40" aria-hidden="true">${s}</svg>`;
+const hex = (x: number, y: number, f: string) => `<path d="M${x - 7} ${y}l3.5 -6h7l3.5 6l-3.5 6h-7z" fill="${f}" stroke="${C}" stroke-width="1.6" stroke-linejoin="round"/>`;
+const box = (x: number, y: number, f = "#fff8e6") => `<rect x="${x}" y="${y}" width="9" height="9" rx="2" fill="${f}" stroke="${C}" stroke-width="1.6"/>`;
+export const GAMES: Record<GameId, { name: string; blurb: string; icon: string }> = {
+  wheel: { name: "Word Wheel", blurb: "Spell words from a ring of letters.", icon: svg(`<circle cx="20" cy="20" r="17" fill="#f5a91f" stroke="${C}" stroke-width="2"/><circle cx="20" cy="20" r="13" fill="#fff1d8"/><path d="M20 7v26M8.700 13.500l22.600 13M31.300 13.500l-22.600 13" stroke="#c98d45" stroke-width="2"/><circle cx="20" cy="20" r="5" fill="#ffc928" stroke="${C}" stroke-width="1.600"/>`) },
+  grow: { name: "Growing Words", blurb: "Add one letter at a time to bloom a flower.", icon: svg(`<path d="M20 37V17M20 31q-9 0 -10 -8q9 0 10 8M20 28q9 0 10 -8q-9 0 -10 8" fill="#6cc04a" stroke="#2f7a26" stroke-width="2" stroke-linejoin="round"/><g fill="#ff7fb0" stroke="${C}" stroke-width="1.400"><circle cx="20" cy="6" r="4.500"/><circle cx="26" cy="10.500" r="4.500"/><circle cx="23.700" cy="17" r="4.500"/><circle cx="16.300" cy="17" r="4.500"/><circle cx="14" cy="10.500" r="4.500"/></g><circle cx="20" cy="12" r="4" fill="#ffd84d"/>`) },
+  orders: { name: "Clue Orders", blurb: "Each customer’s clue is one word.", icon: svg(`<path d="M5 5h30v22H19l-8 8v-8H5z" fill="#fff8e6" stroke="${C}" stroke-width="2" stroke-linejoin="round"/><path d="M11 12h18M11 17h11" stroke="#c98d45" stroke-width="2.400" stroke-linecap="round"/><path d="M11 22h4M18 22h4M25 22h4" stroke="#1f62c4" stroke-width="2.600" stroke-linecap="round"/>`) },
+  crossword: { name: "Crossword", blurb: "Find the words that fit the grid.", icon: svg([[2, 15], [11, 15, 1], [20, 15], [29, 15], [11, 6], [11, 24], [11, 33 - 1], [29, 24], [29, 6]].map(([x, y, g]) => box(x, y - 2, g ? "#ffc928" : undefined)).join("")) },
+  hive: { name: "Honeycomb", blurb: "Use the middle letter in every word. Letters can repeat.", icon: svg(hex(20, 20, "#ffc928") + [[20, 7.5], [20, 32.5], [9, 13.8], [31, 13.8], [9, 26.2], [31, 26.2]].map(([x, y]) => hex(x, y, "#fff1d8")).join("")) },
+  flower: { name: "Flower Wheels", blurb: "Three word wheels grow one flower. Then you style it.", icon: svg(`<path d="M11 25h18l-3 12H14z" fill="#e88a5a" stroke="${C}" stroke-width="2" stroke-linejoin="round"/><path d="M20 25V14" stroke="#2f7a26" stroke-width="3"/><g fill="#b07cf0" stroke="${C}" stroke-width="1.400"><circle cx="20" cy="4.500" r="4"/><circle cx="25.500" cy="9" r="4"/><circle cx="23" cy="15" r="4"/><circle cx="17" cy="15" r="4"/><circle cx="14.500" cy="9" r="4"/></g><circle cx="20" cy="10" r="3.600" fill="#ffd84d"/>`) },
+};
+export const gameIcon = (id: GameId) => h("i", { class: "gIcon", title: GAMES[id].name, html: GAMES[id].icon });
+/** icon, name and one line about it; `note` might be "Part 2 of 3" */
+export const gameCard = (id: GameId, note = "") => h("div", { class: "gCard" }, gameIcon(id), h("div", {}, h("b", {}, GAMES[id].name, note && h("em", {}, note)), h("small", {}, GAMES[id].blurb)));

@@ -10,7 +10,7 @@ export function h(tag: string, attrs: Record<string, any> = {}, ...kids: (Node |
   for (const k of kids) if (k != null && k !== false) e.append(k as any);
   return e;
 }
-export const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+export const reduced: { readonly matches: boolean } = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)") ?? { matches: false }; // no window in the tests
 
 let toastT = 0;
 export function toast(msg: string, kind: "" | "bad" | "good" = "") {

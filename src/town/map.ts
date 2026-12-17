@@ -1,6 +1,7 @@
 // The town's layout: terrain for every tile, where each building stands, and the decorations.
 // Tile (c, r): c grows toward the lower right of the screen, r toward the lower left.
 import { rng } from "../core/rng";
+import { RESTORES } from "../quests/restore";
 
 export const N = 24; // the map is N×N tiles
 
@@ -33,19 +34,19 @@ export interface BuildingStyle {
 
 export const PLACES: PlaceDef[] = [
   {
-    id: "hall", name: "Town Hall", c: 11, r: 6, w: 3, d: 3, h: 46, door: "left", front: [12, 9], keeper: "bramble",
-    style: { wall: "#f3e2c3", trim: "#8a5a3b", roof: "#4f8fbf", roofKind: "hip", roofH: 30, sign: "HALL", icon: "bell" },
+    id: "hall", name: "Town Hall", c: 11, r: 6, w: 3, d: 3, h: 56, door: "left", front: [12, 9], keeper: "mayor",
+    style: { wall: "#ffe9bd", trim: "#7d4522", roof: "#2f86dd", roofKind: "hip", roofH: 30, sign: "HALL", icon: "bell" },
   },
   {
-    id: "florist", name: "Posy’s Florist", c: 8, r: 10, w: 2, d: 2, h: 36, door: "left", front: [9, 12], keeper: "posy",
-    style: { wall: "#fde3e8", trim: "#b4566f", roof: "#e98aa6", roofKind: "gable", roofH: 24, sign: "FLOWERS", awning: ["#ffffff", "#ec7f9e"], icon: "flower" },
+    id: "florist", name: "Posy’s Florist", c: 8, r: 10, w: 2, d: 2, h: 54, door: "left", front: [9, 12], keeper: "posy",
+    style: { wall: "#fff0d8", trim: "#2f7d4f", roof: "#f07aa8", roofKind: "gable", roofH: 24, sign: "FLOWERS", awning: ["#ffffff", "#f0508a"], icon: "flower" },
   },
   {
-    id: "bakery", name: "Honey’s Bakery", c: 15, r: 10, w: 2, d: 2, h: 36, door: "left", front: [16, 12], keeper: "honey",
-    style: { wall: "#fff1cf", trim: "#9a6332", roof: "#d9824a", roofKind: "hip", roofH: 24, sign: "BAKERY", awning: ["#fff6e0", "#e0a248"], icon: "bread" },
+    id: "bakery", name: "Honey’s Bakery", c: 15, r: 10, w: 2, d: 2, h: 54, door: "left", front: [16, 12], keeper: "honey",
+    style: { wall: "#fff1cf", trim: "#8a4d20", roof: "#e8632f", roofKind: "hip", roofH: 24, sign: "BAKERY", awning: ["#fff6e0", "#ee4b52"], icon: "bread" },
   },
   {
-    id: "newsstand", name: "The Daily Quill", c: 8, r: 13, w: 2, d: 2, h: 34, door: "right", front: [10, 14], keeper: "quill",
+    id: "newsstand", name: "The Daily Quill", c: 8, r: 13, w: 2, d: 2, h: 54, door: "right", front: [10, 14], keeper: "quill",
     style: { wall: "#e4eef5", trim: "#3f5f7a", roof: "#6b7fa8", roofKind: "gable", roofH: 22, sign: "NEWS", awning: ["#ffffff", "#6b9ac4"], icon: "paper" },
   },
   {
@@ -60,16 +61,27 @@ export const PLACES: PlaceDef[] = [
 
 /** villagers' homes: plain houses that are part of the scenery */
 export const HOMES: PlaceDef[] = [
-  { id: "home-a", name: "A cottage", c: 5, r: 14, w: 2, d: 2, h: 30, door: "right", front: [7, 15],
-    style: { wall: "#e9f1df", trim: "#5f7a4a", roof: "#c75b4a", roofKind: "gable", roofH: 22, sign: "", icon: "home" } },
-  { id: "home-b", name: "A cottage", c: 19, r: 10, w: 2, d: 2, h: 30, door: "left", front: [20, 12],
-    style: { wall: "#f6e7f2", trim: "#7a4a6b", roof: "#8f7ac7", roofKind: "hip", roofH: 22, sign: "", icon: "home" } },
-  { id: "home-c", name: "A cottage", c: 5, r: 6, w: 2, d: 2, h: 30, door: "left", front: [6, 8],
-    style: { wall: "#fff4dc", trim: "#7a5a3b", roof: "#5aa36b", roofKind: "gable", roofH: 22, sign: "", icon: "home" } },
+  { id: "home-a", name: "A cottage", c: 4, r: 16, w: 2, d: 2, h: 36, door: "right", front: [6, 17],
+    style: { wall: "#fff0cf", trim: "#7d4522", roof: "#e2533f", roofKind: "gable", roofH: 22, sign: "", icon: "home" } },
+  { id: "home-b", name: "A cottage", c: 19, r: 10, w: 2, d: 2, h: 36, door: "left", front: [20, 12],
+    style: { wall: "#ffeede", trim: "#6b3f7a", roof: "#8e62d9", roofKind: "hip", roofH: 22, sign: "", icon: "home" } },
+  { id: "home-c", name: "A cottage", c: 5, r: 6, w: 2, d: 2, h: 36, door: "left", front: [6, 8],
+    style: { wall: "#fff0cf", trim: "#7d4522", roof: "#2f9ed0", roofKind: "gable", roofH: 22, sign: "", icon: "home" } },
+];
+
+/** Rosie's café: boarded up until her quest is done */
+export const CAFE: PlaceDef = { id: "cafe", name: "Rosie’s Café", c: 15, r: 6, w: 2, d: 1, h: 50, door: "left", front: [16, 9], keeper: "rosie",
+  style: { wall: "#ffe9bd", trim: "#7d4522", roof: "#d9552f", roofKind: "gable", roofH: 18, sign: "CAFÉ", awning: ["#fff6ea", "#ee4b52"], icon: "tea" } };
+export const CAFE_SHUT: PlaceDef = { ...CAFE, id: "cafe-shut", style: { ...CAFE.style, wall: "#d9c8ad", roof: "#a0674f", sign: "CLOSED", awning: undefined, icon: "home" } };
+/** what the story quests put on the map, and what is there until then */
+export const STORY_SPOTS: { id: string; kind: DecoKind; before: DecoKind; spots: [number, number][] }[] = [
+  { id: "crop", kind: "crop", before: "mud", spots: [[7, 17], [8, 17], [9, 17], [7, 18], [8, 18], [9, 18]] },
+  { id: "doghouse", kind: "kennel", before: "wreck", spots: [[20, 17]] },
 ];
 
 export const terrain: Terrain[][] = [];
-export type Deco = { kind: "tree" | "pine" | "bush" | "flowers" | "rock" | "lamp" | "bench" | "fence" | "sign"; c: number; r: number; seed: number; v?: number };
+export type DecoKind = "tree" | "pine" | "bush" | "flowers" | "rock" | "lamp" | "bench" | "fountain" | "planter" | "table" | "signpost" | "well" | "arch" | "debris" | "crop" | "mud" | "kennel" | "wreck";
+export type Deco = { kind: DecoKind; c: number; r: number; seed: number; v?: number };
 export const decos: Deco[] = [];
 
 const RIVER = (r: number) => (r < 9 ? 2 : r < 16 ? 3 : 2); // the river's first column at row r, two tiles wide
@@ -90,16 +102,18 @@ function build() {
   for (let c = 13; c <= 18; c++) setPath(c, 9); // to the teahouse
   setPath(18, 7); setPath(18, 8);
   for (let r = 8; r <= 11; r++) setPath(6, r); // from the north cottage to the main street
-  for (let c = 7; c <= 11; c++) setPath(c, 15); // from the west cottage to the north–south street
+  for (let c = 6; c <= 11; c++) setPath(c, 15); // from the west cottage to the north–south street
+  setPath(6, 16); setPath(6, 17);
   for (let c = 13; c <= 17; c++) setPath(c, 19); // around the garden
   for (let r = 15; r <= 19; r++) setPath(13, r);
   for (let c = 14; c <= 17; c++) for (let r = 15; r <= 18; r++) terrain[c][r] = "soil";
-  for (let r = 0; r < N; r++) for (const c of [RIVER(r) - 1, RIVER(r) + 2]) if (terrain[c]?.[r] === "grass" && (r * 7 + c) % 5 < 2) terrain[c][r] = "sand";
 
   // decorations, kept off paths, buildings and the area in front of doors
   const taken = new Set<string>();
   const k = (c: number, r: number) => `${c},${r}`;
-  for (const p of [...PLACES, ...HOMES]) for (let c = p.c - 1; c <= p.c + p.w; c++) for (let r = p.r - 1; r <= p.r + p.d; r++) taken.add(k(c, r));
+  for (const x of STORY_SPOTS) for (const [c, r] of x.spots) for (const d of [0, 1]) { taken.add(k(c, r + d)); taken.add(k(c + d, r)); }
+  for (const p of [...PLACES, ...HOMES, CAFE]) for (let c = p.c - 1; c <= p.c + p.w; c++) for (let r = p.r - 1; r <= p.r + p.d; r++) taken.add(k(c, r));
+  for (const x of RESTORES) for (const [c, r] of x.spots) taken.add(k(c, r));
   const free = (c: number, r: number) => terrain[c]?.[r] === "grass" && !taken.has(k(c, r));
   const nearPath = (c: number, r: number) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => ["path", "plaza", "bridge"].includes(terrain[c + a]?.[r + b]));
   const R = rng(7);
@@ -113,13 +127,18 @@ function build() {
     else if (p < treeChance + 0.2) decos.push({ kind: "flowers", c, r, seed: (R() * 1e9) | 0 });
     else if (p < treeChance + 0.23) decos.push({ kind: "rock", c, r, seed: (R() * 1e9) | 0 });
   }
-  for (const [c, r] of [[10, 10], [14, 10], [10, 14], [14, 14], [11, 18], [17, 13]] as const) decos.push({ kind: "lamp", c, r, seed: c * 31 + r });
-  decos.push({ kind: "bench", c: 10, r: 9, seed: 3 }, { kind: "bench", c: 11, r: 9, seed: 4 });
 }
 build();
 
 // every door must open onto a path
 for (const p of [...PLACES, ...HOMES]) if (!["path", "plaza", "bridge"].includes(terrain[p.front[0]][p.front[1]])) console.warn(`${p.id}: door tile is not a path`);
 
-export const walkable = (c: number, r: number) => ["path", "plaza", "bridge"].includes(terrain[c]?.[r]);
+let bridgeUp = false;
+/** people can only cross once the bridge is mended */
+export const setBridge = (up: boolean) => { bridgeUp = up; };
+const FOUNTAIN = RESTORES.find(r => r.id === "fountain")!.spots[0];
+export const walkable = (c: number, r: number) => {
+  const t = terrain[c]?.[r];
+  return t === "path" || t === "bridge" && bridgeUp || t === "plaza" && !(c === FOUNTAIN[0] && r === FOUNTAIN[1]);
+};
 export const placeById = (id: string) => PLACES.find(p => p.id === id)!;
